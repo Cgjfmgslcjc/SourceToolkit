@@ -46,13 +46,18 @@ public class NewModActivity extends Activity {
         TextView title=label("创建新模组",20,TEXT);title.setTypeface(Typeface.DEFAULT_BOLD);heading.addView(title);heading.addView(label("NEW ADDON WORKSPACE",9,BLUE));
         top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         Button ai=button("AI 助手",false);top.addView(ai,new LinearLayout.LayoutParams(dp(82),dp(42)));
-        ai.setOnClickListener(v->AiAssistantDialog.show(this,"新建文件（当前目录 /"+currentPath+"）","（这是一个尚未创建的空文件。请根据用户要求生成完整文件内容。）",updated->{
-            EditText pathInput=new EditText(this);pathInput.setSingleLine(true);pathInput.setText((currentPath.isEmpty()?"":currentPath+"/")+"generated.lua");pathInput.setHint("例如 lua/autorun/my_addon.lua");
-            new AlertDialog.Builder(this).setTitle("保存 AI 生成的文件").setMessage("输入相对于模组根目录的文件路径：").setView(pathInput).setPositiveButton("保存文件",(d,w)->{
-                try{saveAiGeneratedFile(pathInput.getText().toString().trim(),updated);loadFiles();toast("AI 生成文件已添加");}
-                catch(Exception e){toast("保存失败："+e.getMessage());}
-            }).setNegativeButton("取消",null).show();
-        }));
+        ai.setText("AI 整个模组");
+        ai.setOnClickListener(v->{
+            String context="{\"modName\":\""+modName.getText().toString().trim()+"\",\"description\":\""+description.getText().toString().trim()+"\",\"author\":\""+author.getText().toString().trim()+"\",\"version\":\""+version.getText().toString().trim()+"\"}";
+            AiModAssistantDialog.show(this,modName.getText().toString().trim().isEmpty()?"新模组":modName.getText().toString().trim(),context,files->{
+                java.util.Iterator<String> it=files.keys();
+                while(it.hasNext()){
+                    String rel=it.next();String body=files.getString(rel);
+                    saveAiGeneratedFile(rel,body);
+                }
+                loadFiles();toast("AI 已生成/修改整个模组的文件");
+            });
+        });
         page.addView(top);
 
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(12),0,dp(12));scroll.addView(content);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
