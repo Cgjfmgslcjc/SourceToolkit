@@ -139,10 +139,114 @@ public class ModEditorActivity extends Activity {
     private void create(boolean dir){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(dir?"文件夹名称（如 lua/autorun）":"文件名称（如 autorun.lua）");new AlertDialog.Builder(this).setTitle(dir?"新建文件夹":"新建文件").setView(e).setPositiveButton("创建",(d,w)->{String n=e.getText().toString().trim();if(n.isEmpty()||n.contains("/")||n.contains("\\\\")){toast("名称无效");return;}DocumentFile p=current();DocumentFile made=dir?p.createDirectory(n):p.createFile(mime(n),n);if(made==null)toast("创建失败");load();}).setNegativeButton("取消",null).show();}
     private String mime(String n){return n.toLowerCase(Locale.ROOT).endsWith(".json")?"application/json":n.toLowerCase(Locale.ROOT).endsWith(".lua")?"text/plain":"application/octet-stream";}
     private void editText(DocumentFile f){
-        try{String content;try(InputStream in=openInput(f.getUri());ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);content=out.toString("UTF-8");}
-            EditText e=new EditText(this);e.setText(content);e.setGravity(Gravity.TOP|Gravity.LEFT);e.setMinLines(12);e.setTypeface(Typeface.MONOSPACE);e.setTextSize(12);
-            new AlertDialog.Builder(this).setTitle(f.getName()).setView(e).setPositiveButton("保存",(d,w)->{try(OutputStream out=openOutput(f.getUri(),"wt")){out.write(e.getText().toString().getBytes("UTF-8"));toast("已保存");}catch(Exception ex){toast("保存失败："+ex.getMessage());}}).setNegativeButton("取消",null).show();
+        try{
+            String content;
+            try(InputStream in=openInput(f.getUri());ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                copy(in,out);
+                content=out.toString("UTF-8");
+            }
+            // Normalize Windows/Mac line endings. A stray CR can render as a visible control glyph
+            // with some custom system fonts (including Unifont).
+            if(content.startsWith("\\uFEFF"))content=content.substring(1);
+            content=content.replace("\\r\\n","\\n").replace('\\r','\\n');
+            showTextEditor(f,content);
         }catch(Exception ex){toast("读取失败："+ex.getMessage());}
+    }
+
+    private void showTextEditor(DocumentFile file,String content){
+        Dialog dialog=new Dialog(this);
+        LinearLayout page=new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(12),dp(10),dp(12),dp(8));
+        page.setBackgroundColor(BG);
+
+        LinearLayout toolbar=new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView filename=label(file.getName(),14,TEXT);
+        filename.setSingleLine(true);
+        filename.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        toolbar.addView(filename,new LinearLayout.LayoutParams(0,dp(42),1));
+        Button smaller=button("A−"),larger=button("A+");
+        toolbar.addView(smaller,new LinearLayout.LayoutParams(dp(48),dp(42)));
+        LinearLayout.LayoutParams largerLp=new LinearLayout.LayoutParams(dp(48),dp(42));
+        largerLp.leftMargin=dp(4);
+        toolbar.addView(larger,largerLp);
+        page.addView(toolbar);
+
+        View separator=new View(this);
+        separator.setBackgroundColor(0xFF303A42);
+        page.addView(separator,new LinearLayout.LayoutParams(-1,dp(1)));
+
+        EditText editor=new EditText(this);
+        editor.setText(content);
+        editor.setTextColor(TEXT);
+        editor.setHintTextColor(MUTED);
+        editor.setBackgroundColor(0xFF0E1317);
+        editor.setGravity(Gravity.TOP|Gravity.LEFT);
+        editor.setTextSize(13);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setPadding(dp(10),dp(10),dp(10),dp(10));
+        editor.setIncludeFontPadding(false);
+        editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                |android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                |android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                |android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        editor.setSingleLine(false);
+        editor.setHorizontallyScrolling(false);
+        editor.setVerticalScrollBarEnabled(true);
+        editor.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        LinearLayout.LayoutParams editorLp=new LinearLayout.LayoutParams(-1,0,1);
+        editorLp.topMargin=dp(8);
+        editorLp.bottomMargin=dp(8);
+        page.addView(editor,editorLp);
+
+        TextView status=label("",10,MUTED);
+        status.setPadding(dp(4),dp(3),dp(4),dp(5));
+        page.addView(status);
+        Runnable updateStatus=()->{
+            int cursor=Math.max(0,editor.getSelectionStart());
+            android.text.Layout layout=editor.getLayout();
+            int line=layout==null?0:layout.getLineForOffset(cursor);
+            int lineStart=layout==null?0:layout.getLineStart(line);
+            status.setText("行 "+(line+1)+"    列 "+(cursor-lineStart+1)+"    "+editor.length()+" 字符");
+        };
+        editor.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int st,int count,int after){}
+            public void onTextChanged(CharSequence s,int st,int before,int count){updateStatus.run();}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        editor.setOnClickListener(v->updateStatus.run());
+        editor.setOnKeyListener((v,key,event)->{if(event.getAction()==KeyEvent.ACTION_UP)updateStatus.run();return false;});
+        smaller.setOnClickListener(v->editor.setTextSize(Math.max(9,editor.getTextSize()/getResources().getDisplayMetrics().scaledDensity-1)));
+        larger.setOnClickListener(v->editor.setTextSize(Math.min(28,editor.getTextSize()/getResources().getDisplayMetrics().scaledDensity+1)));
+
+        LinearLayout bottom=new LinearLayout(this);
+        Button cancel=button("取消"),save=button("保存");
+        bottom.addView(cancel,new LinearLayout.LayoutParams(0,dp(46),1));
+        LinearLayout.LayoutParams saveLp=new LinearLayout.LayoutParams(0,dp(46),1);
+        saveLp.leftMargin=dp(8);
+        bottom.addView(save,saveLp);
+        page.addView(bottom);
+        cancel.setOnClickListener(v->dialog.dismiss());
+        save.setOnClickListener(v->{
+            String edited=editor.getText().toString().replace("\\r\\n","\\n").replace('\\r','\\n');
+            try(OutputStream out=openOutput(file.getUri(),"wt")){
+                out.write(edited.getBytes("UTF-8"));
+                toast("已保存");
+                dialog.dismiss();
+            }catch(Exception ex){toast("保存失败："+ex.getMessage());}
+        });
+
+        dialog.setContentView(page);
+        Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(-1,-1);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        updateStatus.run();
     }
     private void saveGma(){
         ProgressDialog progress=ProgressDialog.show(this,"正在打包","请稍候…",true,false);
