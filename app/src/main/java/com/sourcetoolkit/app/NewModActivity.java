@@ -153,7 +153,7 @@ public class NewModActivity extends Activity {
     }
 
     private void saveAiGeneratedFile(String relativePath,String content)throws IOException{
-        String clean=relativePath.replace('\\\\','/').trim();
+        String clean=relativePath.replace((char)92,'/').trim();
         if(clean.isEmpty()||clean.startsWith("/")||clean.equals("..")||clean.contains("../")||clean.contains("/.."))throw new IOException("文件路径无效");
         File target=new File(workspace,clean);
         String base=workspace.getCanonicalPath()+File.separator;
