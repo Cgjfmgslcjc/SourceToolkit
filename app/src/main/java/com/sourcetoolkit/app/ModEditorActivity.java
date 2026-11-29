@@ -177,11 +177,6 @@ public class ModEditorActivity extends Activity {
         LinearLayout.LayoutParams largerLp=new LinearLayout.LayoutParams(dp(48),dp(42));
         largerLp.leftMargin=dp(4);
         toolbar.addView(larger,largerLp);
-        ai.setOnClickListener(v->AiAssistantDialog.show(this,file.getName(),editor.getText().toString(),updated->{
-            int cursor=Math.max(0,editor.getSelectionStart());
-            editor.setText(updated);
-            editor.setSelection(Math.min(cursor,editor.length()));
-        }));
         page.addView(toolbar);
 
         View separator=new View(this);
@@ -203,6 +198,11 @@ public class ModEditorActivity extends Activity {
                 |android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 |android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         editor.setSingleLine(false);
+        ai.setOnClickListener(v->AiAssistantDialog.show(this,file.getName(),editor.getText().toString(),updated->{
+            int cursor=Math.max(0,editor.getSelectionStart());
+            editor.setText(updated);
+            editor.setSelection(Math.min(cursor,editor.length()));
+        }));
         editor.setHorizontallyScrolling(false);
         editor.setVerticalScrollBarEnabled(true);
         editor.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
