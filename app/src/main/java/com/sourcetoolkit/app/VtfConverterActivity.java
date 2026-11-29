@@ -58,13 +58,9 @@ public class VtfConverterActivity extends Activity {
 
     Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(TEXT);b.setTextSize(12);b.setBackgroundColor(0xFF1B2227);return b;}
 
-    // SAF 文件选择器：可从整个内部存储及其他已挂载的文档位置选择图片。
+    // 使用应用内文件管理器浏览 /sdcard，不再跳转系统文件选择器。
     void pickInternalStorage(){
-        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("image/*");
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-        startActivityForResult(i,PICK_IMAGE);
+        startActivityForResult(new Intent(this,VtfInternalPickerActivity.class),PICK_IMAGE);
     }
 
     // 系统图片内容选择入口；Android 8 上会回退到系统提供的图片/内容选择界面。
@@ -128,7 +124,7 @@ public class VtfConverterActivity extends Activity {
     void writeGameFile(DocumentFile folder,String name,String mime,byte[] bytes)throws IOException{
         DocumentFile old=folder.findFile(name);
         if(old!=null&&!old.delete())throw new IOException("无法覆盖文件："+name);
-        DocumentFile file=folder.createFile(mime,name);
+        DocumentFile file=folder.createFile("application/octet-stream",name);
         if(file==null)throw new IOException("无法创建文件："+name);
         try(OutputStream out=getContentResolver().openOutputStream(file.getUri())){
             if(out==null)throw new IOException("无法写入文件："+name);
