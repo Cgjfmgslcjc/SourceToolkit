@@ -4,6 +4,7 @@
  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
  <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
  <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:label="Source Toolkit" android:allowBackup="true" android:requestLegacyExternalStorage="true" android:supportsRtl="true">
+  <activity android:name=".AiSettingsActivity" android:exported="false"/>
   <activity android:name=".NewModActivity" android:exported="false"/>
   <activity android:name=".ModFolderActivity" android:exported="false"/>
   <activity android:name=".ModEditorActivity" android:exported="false"/>
