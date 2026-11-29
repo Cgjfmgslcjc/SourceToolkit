@@ -55,7 +55,16 @@ public class NewModActivity extends Activity {
                     String rel=it.next();String body=files.getString(rel);
                     saveAiGeneratedFile(rel,body);
                 }
-                loadFiles();toast("AI 已生成/修改整个模组的文件");
+                File metaFile=new File(workspace,"addon.json");
+                if(metaFile.isFile())try(FileInputStream in=new FileInputStream(metaFile);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                    byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+                    JSONObject meta=new JSONObject(out.toString("UTF-8"));
+                    if(modName.getText().toString().trim().isEmpty())modName.setText(meta.optString("title",meta.optString("name","AI Generated Addon")));
+                    if(description.getText().toString().trim().isEmpty())description.setText(meta.optString("description",""));
+                    if(author.getText().toString().trim().isEmpty())author.setText(meta.optString("author",""));
+                    version.setText(String.valueOf(meta.optInt("version",1)));
+                }catch(Exception ignored){}
+                loadFiles();toast("AI 已生成/修改整个模组；检查信息后点击创建保存");
             });
         });
         page.addView(top);
