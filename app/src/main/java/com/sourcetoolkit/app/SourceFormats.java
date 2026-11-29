@@ -64,7 +64,7 @@ public final class SourceFormats {
             ArrayList<String> names = new ArrayList<>();
             ArrayList<Long> sizes = new ArrayList<>(), crcs = new ArrayList<>();
             while (true) {
-                long id=i64(f);
+                long id=u32(f); // GMA file IDs are unsigned 32-bit values.
                 if (id == 0) break;
                 String name=cstr(f);
                 long size=i64(f);
@@ -189,9 +189,9 @@ public final class SourceFormats {
                 CRC32 crc=new CRC32();
                 try(InputStream in=new FileInputStream(f)){byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)crc.update(b,0,n);}
                 String name=relative(root,f).replace(File.separatorChar,'/');
-                writeI64(out,i+1);writeCString(out,name);writeI64(out,f.length());writeU32(out,crc.getValue());
+                writeU32(out,i+1);writeCString(out,name);writeI64(out,f.length());writeU32(out,crc.getValue());
             }
-            writeI64(out,0);
+            writeU32(out,0);
             for(File f:files)try(InputStream in=new FileInputStream(f)){byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
         }
     }
