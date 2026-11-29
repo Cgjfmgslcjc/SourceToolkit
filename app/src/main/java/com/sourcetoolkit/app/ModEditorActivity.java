@@ -20,6 +20,7 @@ public class ModEditorActivity extends Activity {
     private String currentPath="";
     private LinearLayout list, header;
     private TextView pathLabel;
+    private static final int OPEN_NESTED_GMA=71;
     private final int BG=0xFF0B0E10, SURFACE=0xFF12171B, TEXT=0xFFE6EAED, BLUE=0xFF2D9CFF, MUTED=0xFF9AA5AD;
 
     int dp(float x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
@@ -50,7 +51,7 @@ public class ModEditorActivity extends Activity {
     private boolean prepareGma(){
         try{
             File source=new File(getCacheDir(),"source_edit_"+System.currentTimeMillis()+".gma");
-            try(InputStream in=getContentResolver().openInputStream(original.getUri());OutputStream out=new FileOutputStream(source)){copy(in,out);}
+            try(InputStream in=openInput(original.getUri());OutputStream out=new FileOutputStream(source)){copy(in,out);}
             List<SourceFormats.Entry> entries=SourceFormats.readGma(source);
             workDir=new File(getCacheDir(),"gma_workspace_"+System.currentTimeMillis());
             if(!workDir.mkdirs())throw new IOException("无法创建临时编辑目录");
@@ -102,10 +103,32 @@ public class ModEditorActivity extends Activity {
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(4),dp(6),dp(4));row.setBackgroundColor(SURFACE);
             TextView name=label((f.isDirectory()?"📁 ":"📄 ")+f.getName(),13,TEXT);row.addView(name,new LinearLayout.LayoutParams(0,dp(44),1));
             Button more=button("⋮");row.addView(more,new LinearLayout.LayoutParams(dp(48),dp(40)));more.setOnClickListener(v->fileMenu(f));
-            row.setOnClickListener(v->{if(f.isDirectory()){currentPath=currentPath.isEmpty()?f.getName():currentPath+"/"+f.getName();load();}else if(isText(f.getName()))editText(f);else showInfo(f);});
+            row.setOnClickListener(v->{if(f.isDirectory()){currentPath=currentPath.isEmpty()?f.getName():currentPath+"/"+f.getName();load();}else if(isGma(f.getName()))openNestedGma(f);else if(isText(f.getName()))editText(f);else showInfo(f);});
             list.addView(row);View line=new View(this);line.setBackgroundColor(0xFF232B31);list.addView(line);
         }
         if(files.length==0)list.addView(label("此目录为空",12,MUTED));
+    }
+    private boolean isGma(String n){return n!=null&&n.toLowerCase(Locale.ROOT).endsWith(".gma");}
+    private void openNestedGma(DocumentFile f){
+        Intent i=new Intent(this,ModEditorActivity.class);
+        i.putExtra("uri",f.getUri().toString());
+        startActivityForResult(i,OPEN_NESTED_GMA);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==OPEN_NESTED_GMA)load();
+    }
+    private InputStream openInput(Uri uri)throws IOException{
+        if("file".equalsIgnoreCase(uri.getScheme()))return new FileInputStream(new File(uri.getPath()));
+        InputStream in=getContentResolver().openInputStream(uri);
+        if(in==null)throw new IOException("无法打开文件");
+        return in;
+    }
+    private OutputStream openOutput(Uri uri,String mode)throws IOException{
+        if("file".equalsIgnoreCase(uri.getScheme()))return new FileOutputStream(new File(uri.getPath()),false);
+        OutputStream out=getContentResolver().openOutputStream(uri,mode);
+        if(out==null)throw new IOException("无法写入文件");
+        return out;
     }
     private boolean isText(String n){String x=n==null?"":n.toLowerCase(Locale.ROOT);return x.endsWith(".lua")||x.endsWith(".txt")||x.endsWith(".json")||x.endsWith(".vmt")||x.endsWith(".cfg")||x.endsWith(".ini")||x.endsWith(".xml")||x.endsWith(".md")||x.endsWith(".nut")||x.endsWith(".vdf");}
     private void goUp(){if(currentPath.isEmpty())return;int i=currentPath.lastIndexOf('/');currentPath=i<0?"":currentPath.substring(0,i);load();}
@@ -116,9 +139,9 @@ public class ModEditorActivity extends Activity {
     private void create(boolean dir){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(dir?"文件夹名称（如 lua/autorun）":"文件名称（如 autorun.lua）");new AlertDialog.Builder(this).setTitle(dir?"新建文件夹":"新建文件").setView(e).setPositiveButton("创建",(d,w)->{String n=e.getText().toString().trim();if(n.isEmpty()||n.contains("/")||n.contains("\\\\")){toast("名称无效");return;}DocumentFile p=current();DocumentFile made=dir?p.createDirectory(n):p.createFile(mime(n),n);if(made==null)toast("创建失败");load();}).setNegativeButton("取消",null).show();}
     private String mime(String n){return n.toLowerCase(Locale.ROOT).endsWith(".json")?"application/json":n.toLowerCase(Locale.ROOT).endsWith(".lua")?"text/plain":"application/octet-stream";}
     private void editText(DocumentFile f){
-        try{String content;try(InputStream in=getContentResolver().openInputStream(f.getUri());ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);content=out.toString("UTF-8");}
+        try{String content;try(InputStream in=openInput(f.getUri());ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);content=out.toString("UTF-8");}
             EditText e=new EditText(this);e.setText(content);e.setGravity(Gravity.TOP|Gravity.LEFT);e.setMinLines(12);e.setTypeface(Typeface.MONOSPACE);e.setTextSize(12);
-            new AlertDialog.Builder(this).setTitle(f.getName()).setView(e).setPositiveButton("保存",(d,w)->{try(OutputStream out=getContentResolver().openOutputStream(f.getUri(),"wt")){out.write(e.getText().toString().getBytes("UTF-8"));toast("已保存");}catch(Exception ex){toast("保存失败："+ex.getMessage());}}).setNegativeButton("取消",null).show();
+            new AlertDialog.Builder(this).setTitle(f.getName()).setView(e).setPositiveButton("保存",(d,w)->{try(OutputStream out=openOutput(f.getUri(),"wt")){out.write(e.getText().toString().getBytes("UTF-8"));toast("已保存");}catch(Exception ex){toast("保存失败："+ex.getMessage());}}).setNegativeButton("取消",null).show();
         }catch(Exception ex){toast("读取失败："+ex.getMessage());}
     }
     private void saveGma(){
@@ -128,7 +151,7 @@ public class ModEditorActivity extends Activity {
             String title=meta.optString("title",stripGma(original.getName()));String desc=meta.optString("description","");String author=meta.optString("author","");
             File built=new File(getCacheDir(),"rebuilt_"+System.currentTimeMillis()+".gma");
             SourceFormats.writeGma(workDir,built,title,desc,author,meta.optLong("version",1));
-            try(InputStream in=new FileInputStream(built);OutputStream out=getContentResolver().openOutputStream(original.getUri(),"wt")){copy(in,out);}
+            try(InputStream in=new FileInputStream(built);OutputStream out=openOutput(original.getUri(),"wt")){copy(in,out);}
             built.delete();
         }catch(Exception e){error=e.getMessage();}
         final String err=error;runOnUiThread(()->{progress.dismiss();if(err==null){toast("GMA 已重新打包并保存");finish();}else toast("打包失败："+err);});
