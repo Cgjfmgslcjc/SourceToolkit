@@ -125,7 +125,7 @@ public class NewModActivity extends Activity {
             write(new File(dir,"init.lua"),"AddCSLuaFile(\"cl_init.lua\")\nAddCSLuaFile(\"shared.lua\")\ninclude(\"shared.lua\")\n");
             write(new File(dir,"cl_init.lua"),"include(\"shared.lua\")\n\nfunction ENT:Draw()\n    self:DrawModel()\nend\n");
         }else if(type.equals("weapon")){
-            shared="SWEP.Base = \"weapon_base\"\nSWEP.PrintName = \""+safeShown+"\"\nSWEP.Category = \"自定义武器\"\nSWEP.Spawnable = true\nSWEP.AdminOnly = false\nSWEP.UseHands = true\nSWEP.ViewModel = \"\"\nSWEP.WorldModel = \""+safeModel+"\"\nSWEP.Primary.ClipSize = -1\nSWEP.Primary.DefaultClip = -1\nSWEP.Primary.Automatic = false\nSWEP.Primary.Ammo = \"none\"\nSWEP.Secondary.ClipSize = -1\nSWEP.Secondary.DefaultClip = -1\nSWEP.Secondary.Automatic = false\nSWEP.Secondary.Ammo = \"none\"\n";
+            shared="SWEP.Base = \"weapon_base\"\nSWEP.Primary = {}\nSWEP.Secondary = {}\nSWEP.PrintName = \""+safeShown+"\"\nSWEP.Category = \"自定义武器\"\nSWEP.Spawnable = true\nSWEP.AdminOnly = false\nSWEP.UseHands = true\nSWEP.ViewModel = \"\"\nSWEP.WorldModel = \""+safeModel+"\"\nSWEP.Primary.ClipSize = -1\nSWEP.Primary.DefaultClip = -1\nSWEP.Primary.Automatic = false\nSWEP.Primary.Ammo = \"none\"\nSWEP.Secondary.ClipSize = -1\nSWEP.Secondary.DefaultClip = -1\nSWEP.Secondary.Automatic = false\nSWEP.Secondary.Ammo = \"none\"\n";
             write(new File(dir,"shared.lua"),shared);
             write(new File(dir,"init.lua"),"AddCSLuaFile(\"cl_init.lua\")\nAddCSLuaFile(\"shared.lua\")\ninclude(\"shared.lua\")\n");
             write(new File(dir,"cl_init.lua"),"include(\"shared.lua\")\n");
