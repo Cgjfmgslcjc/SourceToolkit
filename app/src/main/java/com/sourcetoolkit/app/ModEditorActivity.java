@@ -148,7 +148,7 @@ public class ModEditorActivity extends Activity {
             // Normalize Windows/Mac line endings. A stray CR can render as a visible control glyph
             // with some custom system fonts (including Unifont).
             if(content.startsWith("\\uFEFF"))content=content.substring(1);
-            content=content.replace("\\r\\n","\\n").replace('\\r','\\n');
+            content=content.replace("\r\n","\n").replace('\r','\n');
             showTextEditor(f,content);
         }catch(Exception ex){toast("读取失败："+ex.getMessage());}
     }
@@ -229,7 +229,7 @@ public class ModEditorActivity extends Activity {
         page.addView(bottom);
         cancel.setOnClickListener(v->dialog.dismiss());
         save.setOnClickListener(v->{
-            String edited=editor.getText().toString().replace("\\r\\n","\\n").replace('\\r','\\n');
+            String edited=editor.getText().toString().replace("\r\n","\n").replace('\r','\n');
             try(OutputStream out=openOutput(file.getUri(),"wt")){
                 out.write(edited.getBytes("UTF-8"));
                 toast("已保存");
