@@ -139,7 +139,7 @@ public class NewModActivity extends Activity {
     private void addTemplateRow(String type,String shown,String id){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(7),dp(8),dp(7));row.setBackgroundColor(SURFACE);
         LinearLayout info=new LinearLayout(this);info.setOrientation(1);info.addView(label(type+" · "+shown,12,TEXT));info.addView(label(id,10,MUTED));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-        Button remove=button("移除记录",false);row.addView(remove,new LinearLayout.LayoutParams(dp(88),dp(38)));remove.setOnClickListener(v->toast("模板文件已生成；如需移除，请在文件管理中删除对应目录"));
+        Button remove=button("删除模板",false);row.addView(remove,new LinearLayout.LayoutParams(dp(88),dp(38)));remove.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("删除模板文件夹 "+id+"？").setPositiveButton("删除",(d,w)->{File dir=new File(workspace,(type.equals("武器")?"lua/weapons/":"lua/entities/")+id);deleteTree(dir);templateTotal=Math.max(0,templateTotal-1);templateCount.setText(templateTotal==0?"尚未添加模板":"已添加 "+templateTotal+" 个模板");templateList.removeView(row);loadFiles();}).setNegativeButton("取消",null).show());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(4);templateList.addView(row,lp);
     }
 
