@@ -164,7 +164,7 @@ public class NewModActivity extends Activity {
         String base=workspace.getCanonicalPath()+File.separator;
         if(!target.getCanonicalPath().startsWith(base))throw new IOException("文件路径越界");
         File parent=target.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IOException("无法创建目录");
-        if(target.exists())throw new IOException("文件已存在，请换一个路径");
+        if(target.exists()&&!target.isFile())throw new IOException("目标路径是文件夹");
         write(target,content);
     }
 
