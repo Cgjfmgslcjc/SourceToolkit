@@ -170,11 +170,18 @@ public class ModEditorActivity extends Activity {
         filename.setSingleLine(true);
         filename.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         toolbar.addView(filename,new LinearLayout.LayoutParams(0,dp(42),1));
-        Button smaller=button("A−"),larger=button("A+");
-        toolbar.addView(smaller,new LinearLayout.LayoutParams(dp(48),dp(42)));
+        Button ai=button("AI"),smaller=button("A−"),larger=button("A+");
+        toolbar.addView(ai,new LinearLayout.LayoutParams(dp(52),dp(42)));
+        LinearLayout.LayoutParams smallerLp=new LinearLayout.LayoutParams(dp(48),dp(42));smallerLp.leftMargin=dp(4);
+        toolbar.addView(smaller,smallerLp);
         LinearLayout.LayoutParams largerLp=new LinearLayout.LayoutParams(dp(48),dp(42));
         largerLp.leftMargin=dp(4);
         toolbar.addView(larger,largerLp);
+        ai.setOnClickListener(v->AiAssistantDialog.show(this,file.getName(),editor.getText().toString(),updated->{
+            int cursor=Math.max(0,editor.getSelectionStart());
+            editor.setText(updated);
+            editor.setSelection(Math.min(cursor,editor.length()));
+        }));
         page.addView(toolbar);
 
         View separator=new View(this);
