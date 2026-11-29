@@ -136,7 +136,7 @@ public class ModEditorActivity extends Activity {
             AiModAssistantDialog.show(this,name,snapshot.toString(),files->{
                 java.util.Iterator<String> it=files.keys();
                 while(it.hasNext()){
-                    String rel=it.next().replace((char)92,'/');
+                    String key=it.next();String rel=key.replace((char)92,'/');String body=files.getString(key);
                     if(rel.startsWith("/")||rel.equals("..")||rel.contains("../")||rel.contains("/.."))throw new IOException("AI 返回了非法路径："+rel);
                     String[] parts=rel.split("/");DocumentFile parent=workspace;
                     for(int i=0;i<parts.length-1;i++){
@@ -148,7 +148,7 @@ public class ModEditorActivity extends Activity {
                     DocumentFile target=parent.findFile(filename);if(target!=null&&target.isDirectory())throw new IOException("目标是文件夹："+rel);
                     if(target==null)target=parent.createFile("application/octet-stream",filename);
                     if(target==null)throw new IOException("无法创建文件："+rel);
-                    try(OutputStream out=openOutput(target.getUri(),"wt")){out.write(files.getString(it.next()).getBytes("UTF-8"));}
+                    try(OutputStream out=openOutput(target.getUri(),"wt")){out.write(body.getBytes("UTF-8"));}
                 }
                 load();toast("AI 已应用整个模组的修改");
             });
