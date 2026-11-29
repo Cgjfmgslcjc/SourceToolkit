@@ -7,6 +7,10 @@ import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
 import android.graphics.Typeface;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import androidx.documentfile.provider.DocumentFile;
 import org.json.JSONObject;
 import java.io.*;
@@ -210,11 +214,17 @@ public class ModEditorActivity extends Activity {
             int lineStart=layout==null?0:layout.getLineStart(line);
             status.setText("行 "+(line+1)+"    列 "+(cursor-lineStart+1)+"    "+editor.length()+" 字符");
         };
-        editor.addTextChangedListener(new android.text.TextWatcher(){
+        final String syntaxExtension=file.getName()==null?"":file.getName().toLowerCase(Locale.ROOT);
+        final boolean[] highlighting={false};
+        editor.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int count,int after){}
-            public void onTextChanged(CharSequence s,int st,int before,int count){updateStatus.run();}
-            public void afterTextChanged(android.text.Editable e){}
+            public void onTextChanged(CharSequence s,int st,int before,int count){
+                updateStatus.run();
+                if(!highlighting[0]){highlighting[0]=true;highlightSyntax(editor.getText(),syntaxExtension);highlighting[0]=false;}
+            }
+            public void afterTextChanged(Editable e){}
         });
+        highlightSyntax(editor.getText(),syntaxExtension);
         editor.setOnClickListener(v->updateStatus.run());
         editor.setOnKeyListener((v,key,event)->{if(event.getAction()==KeyEvent.ACTION_UP)updateStatus.run();return false;});
         smaller.setOnClickListener(v->editor.setTextSize(Math.max(9,editor.getTextSize()/getResources().getDisplayMetrics().scaledDensity-1)));
@@ -248,6 +258,137 @@ public class ModEditorActivity extends Activity {
         if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
         updateStatus.run();
     }
+
+    private int syntaxColor(String kind){
+        if("keyword".equals(kind))return 0xFFC792EA;
+        if("string".equals(kind))return 0xFFC3E88D;
+        if("comment".equals(kind))return 0xFF78909C;
+        if("number".equals(kind))return 0xFFF78C6C;
+        if("literal".equals(kind))return 0xFFFFCB6B;
+        if("tag".equals(kind))return 0xFF89DDFF;
+        if("attribute".equals(kind))return 0xFFFFCB6B;
+        return TEXT;
+    }
+    private void colorToken(Editable text,int start,int end,String kind){
+        if(start<0||end<=start||end>text.length())return;
+        text.setSpan(new ForegroundColorSpan(syntaxColor(kind)),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+    private boolean wordStart(char c){return Character.isLetter(c)||c=='_'||c=='
+        ProgressDialog progress=ProgressDialog.show(this,"正在打包","请稍候…",true,false);
+        new Thread(()->{String error=null;try{
+            JSONObject meta=new JSONObject();File addon=new File(workDir,"addon.json");if(addon.isFile())try(FileInputStream in=new FileInputStream(addon)){byte[] b=new byte[(int)Math.min(addon.length(),1024*1024)];int n=in.read(b);if(n>0)meta=new JSONObject(new String(b,0,n,"UTF-8"));}
+            String title=meta.optString("title",stripGma(original.getName()));String desc=meta.optString("description","");String author=meta.optString("author","");
+            File built=new File(getCacheDir(),"rebuilt_"+System.currentTimeMillis()+".gma");
+            SourceFormats.writeGma(workDir,built,title,desc,author,meta.optLong("version",1));
+            try(InputStream in=new FileInputStream(built);OutputStream out=openOutput(original.getUri(),"wt")){copy(in,out);}
+            built.delete();
+        }catch(Exception e){error=e.getMessage();}
+        final String err=error;runOnUiThread(()->{progress.dismiss();if(err==null){toast("GMA 已重新打包并保存");finish();}else toast("打包失败："+err);});
+        }).start();
+    }
+    private String stripGma(String n){return n==null?"Addon":n.replaceAll("(?i)\\.gma$","");}
+    private void copy(InputStream in,OutputStream out)throws IOException{byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)out.write(b,0,n);out.flush();}
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    @Override public void onBackPressed(){if(!currentPath.isEmpty()){goUp();return;}super.onBackPressed();}
+    @Override protected void onDestroy(){super.onDestroy();if(gmaMode&&workDir!=null)deleteTemp(workDir);}
+    private void deleteTemp(File f){if(f.isDirectory()){File[] a=f.listFiles();if(a!=null)for(File x:a)deleteTemp(x);}f.delete();}
+}
+;}
+    private boolean wordPart(char c){return Character.isLetterOrDigit(c)||c=='_'||c=='
+        ProgressDialog progress=ProgressDialog.show(this,"正在打包","请稍候…",true,false);
+        new Thread(()->{String error=null;try{
+            JSONObject meta=new JSONObject();File addon=new File(workDir,"addon.json");if(addon.isFile())try(FileInputStream in=new FileInputStream(addon)){byte[] b=new byte[(int)Math.min(addon.length(),1024*1024)];int n=in.read(b);if(n>0)meta=new JSONObject(new String(b,0,n,"UTF-8"));}
+            String title=meta.optString("title",stripGma(original.getName()));String desc=meta.optString("description","");String author=meta.optString("author","");
+            File built=new File(getCacheDir(),"rebuilt_"+System.currentTimeMillis()+".gma");
+            SourceFormats.writeGma(workDir,built,title,desc,author,meta.optLong("version",1));
+            try(InputStream in=new FileInputStream(built);OutputStream out=openOutput(original.getUri(),"wt")){copy(in,out);}
+            built.delete();
+        }catch(Exception e){error=e.getMessage();}
+        final String err=error;runOnUiThread(()->{progress.dismiss();if(err==null){toast("GMA 已重新打包并保存");finish();}else toast("打包失败："+err);});
+        }).start();
+    }
+    private String stripGma(String n){return n==null?"Addon":n.replaceAll("(?i)\\.gma$","");}
+    private void copy(InputStream in,OutputStream out)throws IOException{byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)out.write(b,0,n);out.flush();}
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    @Override public void onBackPressed(){if(!currentPath.isEmpty()){goUp();return;}super.onBackPressed();}
+    @Override protected void onDestroy(){super.onDestroy();if(gmaMode&&workDir!=null)deleteTemp(workDir);}
+    private void deleteTemp(File f){if(f.isDirectory()){File[] a=f.listFiles();if(a!=null)for(File x:a)deleteTemp(x);}f.delete();}
+}
+;}
+    private void highlightSyntax(Editable text,String filename){
+        if(text==null)return;
+        int length=text.length();
+        ForegroundColorSpan[] old=text.getSpans(0,length,ForegroundColorSpan.class);
+        for(ForegroundColorSpan span:old)text.removeSpan(span);
+        if(length==0||length>300000)return;
+        String ext=filename;
+        int dot=ext.lastIndexOf('.');
+        ext=dot>=0?ext.substring(dot+1):"";
+        boolean lua=ext.equals("lua")||ext.equals("nut");
+        boolean json=ext.equals("json");
+        boolean xml=ext.equals("xml");
+        boolean markdown=ext.equals("md");
+        boolean config=ext.equals("cfg")||ext.equals("ini");
+        boolean vmt=ext.equals("vmt")||ext.equals("vdf");
+        if(!(lua||json||xml||config||vmt))return;
+
+        HashSet<String> keywords=new HashSet<>();
+        if(lua){
+            Collections.addAll(keywords,"and","break","do","else","elseif","end","false","for","function","goto","if","in","local","nil","not","or","repeat","return","then","true","until","while","continue");
+        }else if(json){
+            Collections.addAll(keywords,"true","false","null");
+        }else if(xml){
+            Collections.addAll(keywords,"true","false","null");
+        }else if(config||vmt){
+            Collections.addAll(keywords,"true","false","yes","no","on","off","include","base","surfaceprop","vertexlitgeneric","unlitgeneric","lightmappedgeneric","worldvertextransition","patch");
+        }
+
+        int i=0;
+        while(i<length){
+            char ch=text.charAt(i);
+            // XML comments.
+            if(xml&&i+3<length&&text.subSequence(i,i+4).toString().equals("<!--")){
+                int end=text.toString().indexOf("-->",i+4);end=end<0?length:end+3;colorToken(text,i,end,"comment");i=end;continue;
+            }
+            // Lua/Nut line and block comments; Source material/config comments.
+            if((lua||vmt||config)&&ch=='/'&&i+1<length&&text.charAt(i+1)=='*'){
+                int end=text.toString().indexOf("*/",i+2);end=end<0?length:end+2;colorToken(text,i,end,"comment");i=end;continue;
+            }
+            if(lua&&ch=='-'&&i+1<length&&text.charAt(i+1)=='-'){
+                int end=i+2;
+                if(end+1<length&&text.charAt(end)=='['&&text.charAt(end+1)=='['){
+                    int close=text.toString().indexOf("]]",end+2);end=close<0?length:close+2;
+                }else{while(end<length&&text.charAt(end)!='\n')end++;}
+                colorToken(text,i,end,"comment");i=end;continue;
+            }
+            if((vmt||config)&&((ch=='/'&&i+1<length&&text.charAt(i+1)=='/')||(config&&(ch=='#'||ch==';')))){
+                int end=i;while(end<length&&text.charAt(end)!='\n')end++;colorToken(text,i,end,"comment");i=end;continue;
+            }
+            // Quoted strings (including escaped quotes).
+            if(ch=='"'||(lua&&ch=='\\'')){
+                char quote=ch;int end=i+1;boolean escaped=false;
+                while(end<length){char q=text.charAt(end++);if(escaped){escaped=false;continue;}if(q=='\\\\'){escaped=true;continue;}if(q==quote)break;}
+                colorToken(text,i,end,"string");i=end;continue;
+            }
+            if(xml&&ch=='<'){
+                int end=i+1;while(end<length&&text.charAt(end)!='>'&&text.charAt(end)!='\n')end++;if(end<length&&text.charAt(end)=='>')end++;
+                colorToken(text,i,end,"tag");i=end;continue;
+            }
+            if(wordStart(ch)){
+                int end=i+1;while(end<length&&wordPart(text.charAt(end)))end++;
+                String word=text.subSequence(i,end).toString();
+                if(keywords.contains(word))colorToken(text,i,end,(word.equals("true")||word.equals("false")||word.equals("nil")||word.equals("null"))?"literal":"keyword");
+                else if(xml&&i>0&&text.charAt(i-1)==' ')colorToken(text,i,end,"attribute");
+                i=end;continue;
+            }
+            if(Character.isDigit(ch)){
+                int end=i+1;while(end<length&&(Character.isDigit(text.charAt(end))||text.charAt(end)=='.'||text.charAt(end)=='x'||(text.charAt(end)>='a'&&text.charAt(end)<='f')||(text.charAt(end)>='A'&&text.charAt(end)<='F')))end++;
+                colorToken(text,i,end,"number");i=end;continue;
+            }
+            i++;
+        }
+    }
+
     private void saveGma(){
         ProgressDialog progress=ProgressDialog.show(this,"正在打包","请稍候…",true,false);
         new Thread(()->{String error=null;try{
