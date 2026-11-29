@@ -83,9 +83,11 @@ public class ModEditorActivity extends Activity {
         TextView title=label(gmaMode?"GMA ARCHIVE EDITOR":"MOD FOLDER EDITOR",19,TEXT);title.setTypeface(Typeface.DEFAULT_BOLD);root.addView(title);
         root.addView(label(original.getName()==null?"模组":original.getName(),12,BLUE));
         LinearLayout actions=new LinearLayout(this);actions.setOrientation(0);
-        Button file=button("新建文件"),folder=button("新建文件夹"),save=button(gmaMode?"重新打包并保存":"刷新");
+        Button file=button("新建文件"),folder=button("新建文件夹"),save=button(gmaMode?"重新打包":"刷新"),aiMod=button("AI 整个模组");
         actions.addView(file,new LinearLayout.LayoutParams(0,dp(42),1));actions.addView(folder,new LinearLayout.LayoutParams(0,dp(42),1));actions.addView(save,new LinearLayout.LayoutParams(0,dp(42),1));root.addView(actions);
+        LinearLayout aiRow=new LinearLayout(this);aiRow.addView(aiMod,new LinearLayout.LayoutParams(-1,dp(42)));root.addView(aiRow);
         file.setOnClickListener(v->create(false));folder.setOnClickListener(v->create(true));
+        aiMod.setOnClickListener(v->runAiModAssistant());
         save.setOnClickListener(v->{if(gmaMode)saveGma();else{load();toast("文件夹模组已直接保存");}});
         Button up=button("返回上级目录");root.addView(up,new LinearLayout.LayoutParams(-1,dp(38)));up.setOnClickListener(v->goUp());
         pathLabel=label("/",11,MUTED);pathLabel.setPadding(0,dp(8),0,dp(8));root.addView(pathLabel);
@@ -111,6 +113,46 @@ public class ModEditorActivity extends Activity {
             list.addView(row);View line=new View(this);line.setBackgroundColor(0xFF232B31);list.addView(line);
         }
         if(files.length==0)list.addView(label("此目录为空",12,MUTED));
+    }
+    private boolean isAiText(String n){
+        String x=n.toLowerCase(Locale.ROOT);
+        return x.endsWith(".lua")||x.endsWith(".txt")||x.endsWith(".json")||x.endsWith(".vmt")||x.endsWith(".cfg")||x.endsWith(".ini")||x.endsWith(".xml")||x.endsWith(".md")||x.endsWith(".nut")||x.endsWith(".vdf");
+    }
+    private void collectAiFiles(DocumentFile dir,String prefix,org.json.JSONObject out,int[] total)throws Exception{
+        for(DocumentFile f:dir.listFiles()){
+            String n=f.getName();if(n==null)continue;String rel=prefix.isEmpty()?n:prefix+"/"+n;
+            if(f.isDirectory()){collectAiFiles(f,rel,out,total);continue;}
+            if(!isAiText(n)||f.length()>180000)continue;
+            if(++total[0]>120)throw new IOException("模组文本文件超过 120 个，请缩小模组范围后再让 AI 修改");
+            try(InputStream in=openInput(f.getUri());ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                copy(in,bytes);out.put(rel,bytes.toString("UTF-8"));
+            }
+        }
+    }
+    private void runAiModAssistant(){
+        try{
+            org.json.JSONObject snapshot=new org.json.JSONObject();collectAiFiles(workspace,"",snapshot,new int[]{0});
+            String name=original.getName()==null?"模组":original.getName();
+            AiModAssistantDialog.show(this,name,snapshot.toString(),files->{
+                java.util.Iterator<String> it=files.keys();
+                while(it.hasNext()){
+                    String rel=it.next().replace((char)92,'/');
+                    if(rel.startsWith("/")||rel.equals("..")||rel.contains("../")||rel.contains("/.."))throw new IOException("AI 返回了非法路径："+rel);
+                    String[] parts=rel.split("/");DocumentFile parent=workspace;
+                    for(int i=0;i<parts.length-1;i++){
+                        if(parts[i].isEmpty()||parts[i].equals(".")||parts[i].equals(".."))throw new IOException("非法目录路径");
+                        DocumentFile next=parent.findFile(parts[i]);if(next==null)next=parent.createDirectory(parts[i]);
+                        if(next==null||!next.isDirectory())throw new IOException("无法创建目录："+parts[i]);parent=next;
+                    }
+                    String filename=parts[parts.length-1];if(filename.isEmpty()||filename.equals(".")||filename.equals(".."))throw new IOException("非法文件名");
+                    DocumentFile target=parent.findFile(filename);if(target!=null&&target.isDirectory())throw new IOException("目标是文件夹："+rel);
+                    if(target==null)target=parent.createFile("application/octet-stream",filename);
+                    if(target==null)throw new IOException("无法创建文件："+rel);
+                    try(OutputStream out=openOutput(target.getUri(),"wt")){out.write(files.getString(it.next()).getBytes("UTF-8"));}
+                }
+                load();toast("AI 已应用整个模组的修改");
+            });
+        }catch(Exception e){toast("无法准备 AI 模组上下文："+e.getMessage());}
     }
     private boolean isGma(String n){return n!=null&&n.toLowerCase(Locale.ROOT).endsWith(".gma");}
     private void openNestedGma(DocumentFile f){
