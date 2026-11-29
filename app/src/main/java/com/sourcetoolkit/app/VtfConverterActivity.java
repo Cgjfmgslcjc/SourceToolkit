@@ -13,7 +13,7 @@ import java.nio.*;
 import java.util.*;
 
 public class VtfConverterActivity extends Activity {
-    static final int PICK_IMAGE=81, SAVE_VTF=82, PICK_EXPORT_FOLDER=83;
+    static final int PICK_IMAGE=81, SAVE_VTF=82, PICK_EXPORT_FOLDER=83, PICK_SYSTEM_IMAGE=84;
     static final int MAX_FRAMES=65535;
     final int BG=0xFF0B0E10, TEXT=0xFFE6EAED, MUTED=0xFF9AA5AD, BLUE=0xFF2D9CFF;
     final ArrayList<Bitmap> frames=new ArrayList<>();
@@ -43,15 +43,37 @@ public class VtfConverterActivity extends Activity {
         previousButton.setOnClickListener(v->showFrame(currentFrame-1));
         nextButton.setOnClickListener(v->showFrame(currentFrame+1));
         removeButton.setOnClickListener(v->removeFrame());
-        Button choose=button("添加图片（可多选）");root.addView(choose,new LinearLayout.LayoutParams(-1,dp(48)));choose.setOnClickListener(v->pick());
+        LinearLayout importRow=new LinearLayout(this);
+        Button chooseFiles=button("从内部存储选择");
+        Button chooseGallery=button("系统图片选择");
+        importRow.addView(chooseFiles,new LinearLayout.LayoutParams(0,dp(48),1));
+        LinearLayout.LayoutParams galleryParams=new LinearLayout.LayoutParams(0,dp(48),1);galleryParams.leftMargin=dp(8);
+        importRow.addView(chooseGallery,galleryParams);
+        root.addView(importRow);
+        chooseFiles.setOnClickListener(v->pickInternalStorage());
+        chooseGallery.setOnClickListener(v->pickSystemImages());
         Button save=button("导出 VTF");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(48));sp.topMargin=dp(10);root.addView(save,sp);save.setOnClickListener(v->save());
         updateUi();
     }
 
     Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(TEXT);b.setTextSize(12);b.setBackgroundColor(0xFF1B2227);return b;}
 
-    void pick(){
-        Intent i=new Intent(this,GameFolderPickerActivity.class);i.putExtra("mode","multi");i.putExtra("extensions","png,jpg,jpeg");i.putExtra("start_path","");startActivityForResult(i,PICK_IMAGE);
+    // SAF 文件选择器：可从整个内部存储及其他已挂载的文档位置选择图片。
+    void pickInternalStorage(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        startActivityForResult(i,PICK_IMAGE);
+    }
+
+    // 系统图片内容选择入口；Android 8 上会回退到系统提供的图片/内容选择界面。
+    void pickSystemImages(){
+        Intent i=new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        startActivityForResult(i,PICK_SYSTEM_IMAGE);
     }
 
     void updateUi(){
@@ -123,10 +145,20 @@ public class VtfConverterActivity extends Activity {
         }
         if(result!=RESULT_OK||data==null)return;
         try{
-            if(request==PICK_IMAGE){
+            if(request==PICK_IMAGE||request==PICK_SYSTEM_IMAGE){
                 ArrayList<Uri> uris=new ArrayList<>();
+                android.content.ClipData clip=data.getClipData();
+                if(clip!=null){
+                    for(int n=0;n<clip.getItemCount();n++){
+                        Uri u=clip.getItemAt(n).getUri();
+                        if(u!=null&&!uris.contains(u))uris.add(u);
+                    }
+                }else if(data.getData()!=null){
+                    uris.add(data.getData());
+                }
+                // 兼容旧版应用内文件选择器返回的数据格式。
                 ArrayList<String> selectedUris=data.getStringArrayListExtra("selected_uris");
-                if(selectedUris!=null)for(String u:selectedUris)uris.add(Uri.parse(u));
+                if(uris.isEmpty()&&selectedUris!=null)for(String u:selectedUris)uris.add(Uri.parse(u));
                 if(uris.isEmpty())throw new IOException("没有选择图片");
                 if(frames.size()+uris.size()>MAX_FRAMES)throw new IOException("VTF 帧数不能超过 65535");
                 int expectedW=frames.isEmpty()?-1:frames.get(0).getWidth(),expectedH=frames.isEmpty()?-1:frames.get(0).getHeight();
