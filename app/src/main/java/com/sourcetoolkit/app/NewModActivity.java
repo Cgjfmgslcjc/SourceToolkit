@@ -44,7 +44,16 @@ public class NewModActivity extends Activity {
         Button back=button("‹ 返回",false);top.addView(back,new LinearLayout.LayoutParams(dp(84),dp(42)));back.setOnClickListener(v->confirmExit());
         LinearLayout heading=new LinearLayout(this);heading.setOrientation(1);heading.setPadding(dp(10),0,0,0);
         TextView title=label("创建新模组",20,TEXT);title.setTypeface(Typeface.DEFAULT_BOLD);heading.addView(title);heading.addView(label("NEW ADDON WORKSPACE",9,BLUE));
-        top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));page.addView(top);
+        top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        Button ai=button("AI 助手",false);top.addView(ai,new LinearLayout.LayoutParams(dp(82),dp(42)));
+        ai.setOnClickListener(v->AiAssistantDialog.show(this,"新建文件（当前目录 /"+currentPath+"）","（这是一个尚未创建的空文件。请根据用户要求生成完整文件内容。）",updated->{
+            EditText pathInput=new EditText(this);pathInput.setSingleLine(true);pathInput.setText((currentPath.isEmpty()?"":currentPath+"/")+"generated.lua");pathInput.setHint("例如 lua/autorun/my_addon.lua");
+            new AlertDialog.Builder(this).setTitle("保存 AI 生成的文件").setMessage("输入相对于模组根目录的文件路径：").setView(pathInput).setPositiveButton("保存文件",(d,w)->{
+                try{saveAiGeneratedFile(pathInput.getText().toString().trim(),updated);loadFiles();toast("AI 生成文件已添加");}
+                catch(Exception e){toast("保存失败："+e.getMessage());}
+            }).setNegativeButton("取消",null).show();
+        }));
+        page.addView(top);
 
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(0,dp(12),0,dp(12));scroll.addView(content);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
@@ -141,6 +150,17 @@ public class NewModActivity extends Activity {
         LinearLayout info=new LinearLayout(this);info.setOrientation(1);info.addView(label(type+" · "+shown,12,TEXT));info.addView(label(id,10,MUTED));row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
         Button remove=button("删除模板",false);row.addView(remove,new LinearLayout.LayoutParams(dp(88),dp(38)));remove.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("删除模板文件夹 "+id+"？").setPositiveButton("删除",(d,w)->{File dir=new File(workspace,(type.equals("武器")?"lua/weapons/":"lua/entities/")+id);deleteTree(dir);templateTotal=Math.max(0,templateTotal-1);templateCount.setText(templateTotal==0?"尚未添加模板":"已添加 "+templateTotal+" 个模板");templateList.removeView(row);loadFiles();}).setNegativeButton("取消",null).show());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(4);templateList.addView(row,lp);
+    }
+
+    private void saveAiGeneratedFile(String relativePath,String content)throws IOException{
+        String clean=relativePath.replace('\\\\','/').trim();
+        if(clean.isEmpty()||clean.startsWith("/")||clean.equals("..")||clean.contains("../")||clean.contains("/.."))throw new IOException("文件路径无效");
+        File target=new File(workspace,clean);
+        String base=workspace.getCanonicalPath()+File.separator;
+        if(!target.getCanonicalPath().startsWith(base))throw new IOException("文件路径越界");
+        File parent=target.getParentFile();if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IOException("无法创建目录");
+        if(target.exists())throw new IOException("文件已存在，请换一个路径");
+        write(target,content);
     }
 
     private void write(File f,String content)throws IOException{
