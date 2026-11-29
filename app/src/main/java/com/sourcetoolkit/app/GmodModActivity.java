@@ -156,6 +156,8 @@ public class GmodModActivity extends Activity {
  }catch(Exception e){toast("导入失败："+e.getMessage());}}
  DocumentFile docFromUri(Uri u){return "file".equalsIgnoreCase(u.getScheme())?DocumentFile.fromFile(new File(u.getPath())):DocumentFile.fromSingleUri(this,u);}
  void create(){
+  Intent i=new Intent(this,NewModActivity.class);startActivityForResult(i,53);
+  /*
   LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setPadding(dp(8),dp(4),dp(8),0);
   EditText name=new EditText(this);name.setSingleLine(true);name.setHint("模组名称（必填）");form.addView(name);
   EditText desc=new EditText(this);desc.setHint("模组描述");form.addView(desc);
@@ -173,6 +175,7 @@ public class GmodModActivity extends Activity {
     load();toast("已创建模组目录和基础结构");
    }catch(Exception ex){toast("创建失败："+ex.getMessage());}
   }).setNegativeButton("取消",null).show();
+  */
  }
 
  void manage(){new AlertDialog.Builder(this).setTitle("模组管理").setItems(new String[]{"刷新列表","启用/禁用所选模组","删除所选模组"},(d,w)->{if(w==0)load();else if(selected<0||selected>=items.size())toast("请先选择模组");else if(w==1)toggleSelected();else deleteSelected();}).show();}
